@@ -85,6 +85,32 @@ def init_db():
             created_at TEXT NOT NULL,
             completed_at TEXT
         );
+        CREATE TABLE IF NOT EXISTS customers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            industry TEXT NOT NULL,
+            tier TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active',
+            satisfaction INTEGER NOT NULL DEFAULT 80,
+            monthly_budget REAL NOT NULL DEFAULT 500,
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS deployments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            model_id INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active',
+            price_per_1000 REAL NOT NULL DEFAULT 2.5,
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS usage_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            customer_id INTEGER NOT NULL,
+            deployment_id INTEGER NOT NULL,
+            requests INTEGER NOT NULL,
+            revenue REAL NOT NULL,
+            created_at TEXT NOT NULL
+        );
         """)
         db.execute(
             "INSERT OR IGNORE INTO company (id, name, created_at) VALUES (1, ?, ?)",
@@ -284,6 +310,150 @@ def predict(model_id: int, payload: dict):
         return {"prediction": prediction, "model": model["name"]}
     except Exception as exc:
         raise HTTPException(400, str(exc))
+
+
+
+
+@app.get("/api/business/summary")
+def business_summary():
+    with connect() as db:
+        customers = db.execute("SELECT COUNT(*) n FROM customers WHERE status='active'").fetchone()["n"]
+        deployments = db.execute("SELECT COUNT(*) n FROM deployments WHERE status='active'").fetchone()["n"]
+        usage = db.execute("SELECT COALESCE(SUM(requests),0) n FROM usage_events").fetchone()["n"]
+        revenue = db.execute("SELECT COALESCE(SUM(revenue),0) n FROM usage_events").fetchone()["n"]
+        events = db.execute("SELECT COUNT(*) n FROM usage_events").fetchone()["n"]
+    return {"customers": customers, "deployments": deployments, "requests": usage,
+            "revenue": round(revenue, 2), "usage_events": events}
+
+
+@app.get("/api/customers")
+def list_customers():
+    with connect() as db:
+        rows = db.execute("""
+            SELECT c.*, COALESCE(SUM(u.requests),0) requests,
+                   COALESCE(SUM(u.revenue),0) spent
+            FROM customers c LEFT JOIN usage_events u ON u.customer_id=c.id
+            GROUP BY c.id ORDER BY c.id DESC
+        """).fetchall()
+    return [row_dict(x) for x in rows]
+
+
+@app.post("/api/customers/acquire")
+def acquire_customers():
+    prospects = [
+        ("Northstar Analytics", "Data & analytics", "Growth", 92, 900),
+        ("Lumen Commerce", "E-commerce", "Starter", 84, 350),
+        ("Vertex Support", "Customer support", "Business", 88, 1400),
+        ("Orbit Logistics", "Logistics", "Growth", 79, 700),
+        ("Pioneer Health Systems", "Healthcare technology", "Business", 91, 1800),
+        ("Cobalt Finance", "Financial services", "Enterprise", 86, 2600),
+        ("Mosaic Retail", "Retail", "Starter", 76, 250),
+        ("Atlas Research", "Research", "Growth", 89, 1000),
+    ]
+    with connect() as db:
+        existing = {r["name"] for r in db.execute("SELECT name FROM customers").fetchall()}
+        added = []
+        for name, industry, tier, satisfaction, budget in prospects:
+            if name not in existing:
+                db.execute(
+                    "INSERT INTO customers (name, industry, tier, status, satisfaction, monthly_budget, created_at) VALUES (?, ?, ?, 'active', ?, ?, ?)",
+                    (name, industry, tier, satisfaction, budget, now())
+                )
+                added.append(name)
+                if len(added) == 4:
+                    break
+    return {"acquired": len(added), "customers": added}
+
+
+@app.get("/api/deployments")
+def list_deployments():
+    with connect() as db:
+        rows = db.execute("""
+            SELECT d.*, m.name model_name, m.metrics_json
+            FROM deployments d JOIN models m ON m.id=d.model_id
+            ORDER BY d.id DESC
+        """).fetchall()
+    result = []
+    for row in rows:
+        item = row_dict(row)
+        metrics = json.loads(item.pop("metrics_json"))
+        item["accuracy"] = metrics.get("accuracy", 0)
+        result.append(item)
+    return result
+
+
+@app.post("/api/deployments")
+def create_deployment(payload: dict):
+    model_id = payload.get("model_id")
+    name = str(payload.get("name") or "").strip()
+    if not name or len(name) > 80:
+        raise HTTPException(400, "Deployment name must be 1–80 characters.")
+    with connect() as db:
+        model = db.execute("SELECT * FROM models WHERE id=?", (model_id,)).fetchone()
+        if not model:
+            raise HTTPException(404, "Trained model not found.")
+        existing = db.execute(
+            "SELECT id FROM deployments WHERE model_id=? AND status='active'", (model_id,)
+        ).fetchone()
+        if existing:
+            raise HTTPException(409, "This model already has an active deployment.")
+        cursor = db.execute(
+            "INSERT INTO deployments (model_id, name, status, price_per_1000, created_at) VALUES (?, ?, 'active', 2.5, ?)",
+            (model_id, name, now())
+        )
+        deployment_id = cursor.lastrowid
+    return {"id": deployment_id, "status": "active", "name": name}
+
+
+@app.post("/api/deployments/{deployment_id}/pause")
+def pause_deployment(deployment_id: int):
+    with connect() as db:
+        result = db.execute("UPDATE deployments SET status=CASE WHEN status='active' THEN 'paused' ELSE 'active' END WHERE id=?", (deployment_id,))
+        if not result.rowcount:
+            raise HTTPException(404, "Deployment not found.")
+        row = db.execute("SELECT status FROM deployments WHERE id=?", (deployment_id,)).fetchone()
+    return {"status": row["status"]}
+
+
+@app.post("/api/business/simulate")
+def simulate_business():
+    with connect() as db:
+        customers = db.execute("SELECT * FROM customers WHERE status='active'").fetchall()
+        deployments = db.execute("SELECT * FROM deployments WHERE status='active'").fetchall()
+        if not customers:
+            raise HTTPException(400, "Acquire customers first.")
+        if not deployments:
+            raise HTTPException(400, "Deploy a trained model before generating customer usage.")
+        import random
+        total_requests = 0
+        total_revenue = 0.0
+        for customer in customers:
+            deployment = random.choice(deployments)
+            requests = random.randint(35, 220) if customer["tier"] != "Enterprise" else random.randint(180, 500)
+            metrics = json.loads(db.execute("SELECT metrics_json FROM models WHERE id=?", (deployment["model_id"],)).fetchone()["metrics_json"])
+            accuracy = max(0.0, min(1.0, float(metrics.get("accuracy", 0.5))))
+            revenue = round((requests / 1000) * deployment["price_per_1000"], 4)
+            satisfaction = max(35, min(99, customer["satisfaction"] + (2 if accuracy >= 0.8 else -3) + random.randint(-2, 2)))
+            db.execute("UPDATE customers SET satisfaction=? WHERE id=?", (satisfaction, customer["id"]))
+            db.execute(
+                "INSERT INTO usage_events (customer_id, deployment_id, requests, revenue, created_at) VALUES (?, ?, ?, ?, ?)",
+                (customer["id"], deployment["id"], requests, revenue, now())
+            )
+            total_requests += requests
+            total_revenue += revenue
+    return {"requests": total_requests, "revenue": round(total_revenue, 2), "customers_served": len(customers)}
+
+
+@app.get("/api/business/activity")
+def business_activity():
+    with connect() as db:
+        rows = db.execute("""
+            SELECT u.*, c.name customer_name, d.name deployment_name
+            FROM usage_events u JOIN customers c ON c.id=u.customer_id
+            JOIN deployments d ON d.id=u.deployment_id
+            ORDER BY u.id DESC LIMIT 20
+        """).fetchall()
+    return [row_dict(x) for x in rows]
 
 
 @app.get("/api/models/{model_id}/download")
