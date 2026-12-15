@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const API_BASE = "https://foundry-api.onrender.com";
+const API_BASE = "https://foundry-api-ru12.onrender.com";
 const state = { page: "overview", datasets: [], models: [], runs: [], company: null };
 const api = async (path, options = {}) => {
   const response = await fetch(API_BASE + "/api" + path, options);
