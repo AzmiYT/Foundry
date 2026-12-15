@@ -9,6 +9,7 @@ import uuid
 import joblib
 import pandas as pd
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -25,6 +26,13 @@ for directory in (DATA_DIR, UPLOAD_DIR, ARTIFACT_DIR):
     directory.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(title="Foundry API", version="1.0.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["https://azmiyt.github.io"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 jobs_lock = threading.Lock()
 
 
