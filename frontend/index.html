@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b0d12">
+  <meta name="description" content="Foundry — build, train, evaluate, and improve machine-learning models.">
+  <title>Foundry — Model development workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="#" aria-label="Foundry home"><span class="brand-mark">F</span><span>foundry</span></a>
+    <div class="workspace-label">WORKSPACE</div>
+    <button class="workspace-switch" id="company-switch"><span class="workspace-avatar">M</span><span><b id="company-name">My Company</b><small>Personal workspace</small></span><span class="chevron">⌄</span></button>
+    <nav class="nav">
+      <button class="nav-item active" data-page="overview"><span>◫</span> Overview</button>
+      <button class="nav-item" data-page="datasets"><span>▤</span> Datasets <em id="dataset-count">0</em></button>
+      <button class="nav-item" data-page="models"><span>⬡</span> Models <em id="model-count">0</em></button>
+      <button class="nav-item" data-page="training"><span>⌁</span> Training runs</button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="plan-card"><div class="plan-icon">✳</div><b>Foundry V1</b><p>Local CPU training workspace.</p><span class="plan-status"><i></i> System operational</span></div>
+      <button class="nav-item" data-page="settings"><span>⚙</span> Settings</button>
+      <div class="user-row"><div class="user-avatar">A</div><div><b>Workspace owner</b><small>Administrator</small></div><span class="more">···</span></div>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="topbar"><div class="breadcrumbs"><span>Workspace</span><b>/</b><strong id="breadcrumb-current">Overview</strong></div><div class="top-actions"><span class="api-status"><i></i> All systems normal</span><button class="icon-button" title="Notifications">♧</button><div class="top-avatar">A</div></div></header>
+    <div class="content" id="page-content">
+      <div class="page-heading"><div><div class="eyebrow">YOUR WORKSPACE</div><h1>Overview</h1><p class="subheading">Your model development operation, at a glance.</p></div><button class="button primary" data-action="new-model">＋ New model</button></div>
+      <section class="welcome-panel"><div><div class="eyebrow light">WELCOME TO FOUNDRY</div><h2>Turn your data into<br><span>something intelligent.</span></h2><p>Build a model, train it on your data, and measure what it can do.</p><button class="button white" data-action="new-model">Start building <span>↗</span></button></div><div class="orbital"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div><div class="orb-core">F</div><span class="orbit-dot dot-a"></span><span class="orbit-dot dot-b"></span><span class="orbit-dot dot-c"></span></div></section>
+      <div class="section-title"><div><h3>Workspace activity</h3><p>Track the work happening across your company.</p></div><span class="live-label"><i></i> LIVE DATA</span></div>
+      <section class="stats-grid">
+        <article class="stat-card"><div class="stat-top"><span>Datasets</span><span class="stat-icon">▤</span></div><strong id="stat-datasets">0</strong><small>Registered data sources</small></article>
+        <article class="stat-card"><div class="stat-top"><span>Trained models</span><span class="stat-icon">⬡</span></div><strong id="stat-models">0</strong><small>Models in your registry</small></article>
+        <article class="stat-card"><div class="stat-top"><span>Training runs</span><span class="stat-icon">⌁</span></div><strong id="stat-runs">0</strong><small id="stat-completed">0 completed successfully</small></article>
+        <article class="stat-card"><div class="stat-top"><span>Success rate</span><span class="stat-icon">↗</span></div><strong id="stat-success">—</strong><small>Completed training runs</small></article>
+      </section>
+      <section class="bottom-grid"><article class="panel"><div class="panel-heading"><div><h3>Recent training</h3><p>Your latest model experiments.</p></div><button class="text-button" data-page="training">View all ↗</button></div><div id="recent-runs" class="empty-state"><div class="empty-icon">⌁</div><b>No training runs yet</b><span>Your experiments will appear here.</span></div></article><article class="panel quick-panel"><div class="panel-heading"><div><h3>Get started</h3><p>Set up your model development workflow.</p></div></div><button class="quick-action" data-page="datasets"><span class="quick-icon">▤</span><span><b>Upload a dataset</b><small>Bring your CSV data into Foundry.</small></span><span>→</span></button><button class="quick-action" data-action="new-model"><span class="quick-icon">⬡</span><span><b>Configure a model</b><small>Choose an algorithm and target.</small></span><span>→</span></button><button class="quick-action" data-page="training"><span class="quick-icon">⌁</span><span><b>Review experiments</b><small>Inspect metrics and training history.</small></span><span>→</span></button></article></section>
+      <footer>FOUNDRY <span>BUILD · TRAIN · REFINE</span><span>VERSION 1.0.0</span></footer>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<div class="modal-backdrop" id="modal-backdrop" hidden><section class="modal" id="modal" role="dialog" aria-modal="true"></section></div>
+<script src="/assets/app.js"></script>
+</body>
+</html>
