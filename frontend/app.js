@@ -1,6 +1,6 @@
 const $ = (selector) => document.querySelector(selector);
 const API_BASE = "https://foundry-api-ru12.onrender.com";
-const state = { page: "overview", datasets: [], models: [], runs: [], company: null };
+const state = { page: "overview", datasets: [], models: [], runs: [], customers: [], deployments: [], business: {}, activity: [], company: null };
 const api = async (path, options = {}) => {
   const response = await fetch(API_BASE + "/api" + path, options);
   const body = await response.json().catch(() => ({}));
@@ -10,12 +10,12 @@ const api = async (path, options = {}) => {
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const toast = (message) => { const el=$("#toast"); el.textContent=message; el.classList.add("show"); setTimeout(()=>el.classList.remove("show"),2600); };
 const fmtDate = (value) => value ? new Date(value).toLocaleString() : "—";
-const pageTitle = {overview:"Overview",datasets:"Datasets",models:"Models",training:"Training runs",settings:"Settings"};
+const pageTitle = {overview:"Overview",datasets:"Datasets",models:"Models",training:"Training runs",customers:"Customers",deployments:"Deployments",finance:"Revenue",settings:"Settings"};
 async function refresh() {
-  const [company,datasets,models,runs,overview] = await Promise.all([
-    api("/company"),api("/datasets"),api("/models"),api("/runs"),api("/overview")
+  const [company,datasets,models,runs,overview,customers,deployments,business,activity] = await Promise.all([
+    api("/company"),api("/datasets"),api("/models"),api("/runs"),api("/overview"),api("/customers"),api("/deployments"),api("/business/summary"),api("/business/activity")
   ]);
-  Object.assign(state,{company,datasets,models,runs,overview});
+  Object.assign(state,{company,datasets,models,runs,overview,customers,deployments,business,activity});
   $("#company-name").textContent=company.name;
   $("#dataset-count").textContent=datasets.length;
   $("#model-count").textContent=models.length;
@@ -23,6 +23,9 @@ async function refresh() {
   if(state.page==="training") renderTraining();
   if(state.page==="models") renderModels();
   if(state.page==="datasets") renderDatasets();
+  if(state.page==="customers") renderCustomers();
+  if(state.page==="deployments") renderDeployments();
+  if(state.page==="finance") renderFinance();
 }
 function setPage(page) {
   state.page=page;
@@ -32,6 +35,9 @@ function setPage(page) {
   if(page==="datasets") renderDatasets();
   if(page==="models") renderModels();
   if(page==="training") renderTraining();
+  if(page==="customers") renderCustomers();
+  if(page==="deployments") renderDeployments();
+  if(page==="finance") renderFinance();
   if(page==="settings") renderSettings();
 }
 function heading(title,subtitle,action="") {
@@ -74,6 +80,39 @@ function renderSettings() {
   <article class="page-card"><h3>Company identity</h3><p class="muted">Choose the name of the company operating inside Foundry.</p><form id="company-form"><div class="field"><label for="company-input">Company name</label><input id="company-input" maxlength="80" required value="${escapeHtml(state.company.name)}"></div><button class="button primary">Save changes</button></form></article>
   <article class="page-card"><h3>About this workspace</h3><p class="muted">Foundry V1.0 · CPU-based supervised tabular classification · CSV datasets · scikit-learn model pipelines.</p><p class="muted">Uploaded data and model artifacts are stored on the server hosting this application.</p></article>`;
 }
+
+function money(value){return "$"+Number(value||0).toFixed(2);}
+function renderCustomers(){
+  const action='<button class="button primary" data-action="acquire-customers">＋ Find customers</button>';
+  $("#page-content").innerHTML=heading("Customers","Acquire businesses that need your models.",action)+
+  '<section class="stats-grid"><article class="stat-card"><div class="stat-top"><span>Active customers</span><span class="stat-icon">♙</span></div><strong>'+state.customers.filter(c=>c.status==="active").length+'</strong><small>Businesses using Foundry</small></article><article class="stat-card"><div class="stat-top"><span>Requests served</span><span class="stat-icon">↗</span></div><strong>'+Number(state.business.requests||0).toLocaleString()+'</strong><small>Simulated inference requests</small></article><article class="stat-card"><div class="stat-top"><span>Customer spend</span><span class="stat-icon">$</span></div><strong>'+money(state.business.revenue)+'</strong><small>Lifetime usage revenue</small></article><article class="stat-card"><div class="stat-top"><span>Deployments</span><span class="stat-icon">◉</span></div><strong>'+state.deployments.filter(d=>d.status==="active").length+'</strong><small>Live model endpoints</small></article></section>'+
+  '<article class="page-card"><div class="panel-heading"><div><h3>Customer accounts</h3><p>Customers need an active model deployment to generate usage.</p></div><span class="muted">'+state.customers.length+' accounts</span></div>'+
+  (state.customers.length?'<div class="table-wrap"><table><thead><tr><th>COMPANY</th><th>INDUSTRY</th><th>PLAN</th><th>STATUS</th><th>REQUESTS</th><th>SPEND</th><th>SATISFACTION</th></tr></thead><tbody>'+state.customers.map(c=>'<tr><td><b>'+escapeHtml(c.name)+'</b></td><td>'+escapeHtml(c.industry)+'</td><td>'+escapeHtml(c.tier)+'</td><td><span class="pill">'+escapeHtml(c.status)+'</span></td><td>'+Number(c.requests).toLocaleString()+'</td><td>'+money(c.spent)+'</td><td>'+c.satisfaction+'%</td></tr>').join('')+'</tbody></table></div>':'<div class="empty-block">No customers yet. Find customers to start building your client base.</div>')+'</article>'+
+  '<article class="page-card"><div class="panel-heading"><div><h3>Customer activity</h3><p>Recent requests generated by your client accounts.</p></div><button class="button secondary" data-action="simulate-usage">Run usage cycle</button></div>'+activityTable()+'</article>';
+}
+function activityTable(){
+  return state.activity.length?'<div class="table-wrap"><table><thead><tr><th>CUSTOMER</th><th>DEPLOYMENT</th><th>REQUESTS</th><th>REVENUE</th><th>TIME</th></tr></thead><tbody>'+state.activity.map(a=>'<tr><td>'+escapeHtml(a.customer_name)+'</td><td>'+escapeHtml(a.deployment_name)+'</td><td>'+a.requests+'</td><td>'+money(a.revenue)+'</td><td class="muted">'+fmtDate(a.created_at)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty-block">No customer requests yet. Deploy a model, then run a usage cycle.</div>';
+}
+function renderDeployments(){
+  $("#page-content").innerHTML=heading("Deployments","Put trained models into service for customer applications.")+
+  '<article class="page-card"><div class="panel-heading"><div><h3>Deploy a trained model</h3><p>Only successfully trained models can be deployed.</p></div></div>'+
+  (state.models.length?'<div class="table-wrap"><table><thead><tr><th>MODEL</th><th>ALGORITHM</th><th>ACCURACY</th><th>DEPLOYMENT</th><th></th></tr></thead><tbody>'+state.models.map(m=>{const active=state.deployments.some(d=>d.model_id===m.id&&d.status==="active");return '<tr><td><b>'+escapeHtml(m.name)+'</b></td><td>'+escapeHtml(m.model_type.replaceAll("_"," "))+'</td><td>'+((m.metrics.accuracy||0)*100).toFixed(1)+'%</td><td>'+(active?'<span class="pill">Deployed</span>':'<span class="muted">Not deployed</span>')+'</td><td>'+(active?'': '<button class="text-button" data-deploy="'+m.id+'">Deploy model ↗</button>')+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty-block">Train a model first. Your trained models will appear here.</div>')+'</article>'+
+  '<article class="page-card"><div class="panel-heading"><div><h3>Live endpoints</h3><p>Active deployments available to customers.</p></div><span class="muted">'+state.deployments.length+' total</span></div>'+
+  (state.deployments.length?'<div class="table-wrap"><table><thead><tr><th>ENDPOINT</th><th>MODEL</th><th>PRICE / 1K REQUESTS</th><th>STATUS</th><th></th></tr></thead><tbody>'+state.deployments.map(d=>'<tr><td><b>'+escapeHtml(d.name)+'</b></td><td>'+escapeHtml(d.model_name)+'</td><td>'+money(d.price_per_1000)+'</td><td><span class="pill">'+d.status+'</span></td><td><button class="text-button" data-toggle-deployment="'+d.id+'">'+(d.status==="active"?"Pause":"Resume")+'</button></td></tr>').join('')+'</tbody></table></div>':'<div class="empty-block">No deployments yet.</div>')+'</article>';
+}
+function renderFinance(){
+  $("#page-content").innerHTML=heading("Revenue","Track income generated by customer model usage.",'<button class="button primary" data-action="simulate-usage">＋ Generate usage</button>')+
+  '<section class="stats-grid"><article class="stat-card"><div class="stat-top"><span>Total revenue</span><span class="stat-icon">$</span></div><strong>'+money(state.business.revenue)+'</strong><small>Usage-based simulated income</small></article><article class="stat-card"><div class="stat-top"><span>Requests processed</span><span class="stat-icon">↗</span></div><strong>'+Number(state.business.requests||0).toLocaleString()+'</strong><small>Across all customers</small></article><article class="stat-card"><div class="stat-top"><span>Active customers</span><span class="stat-icon">♙</span></div><strong>'+Number(state.business.customers||0)+'</strong><small>Paying customer accounts</small></article><article class="stat-card"><div class="stat-top"><span>Usage cycles</span><span class="stat-icon">⌁</span></div><strong>'+Number(state.business.usage_events||0)+'</strong><small>Recorded customer batches</small></article></section>'+
+  '<article class="page-card"><div class="panel-heading"><div><h3>Revenue ledger</h3><p>Revenue is calculated from requests × deployment price.</p></div></div>'+activityTable()+'</article>'+
+  '<p class="muted">Foundry business simulation: figures are in-game simulated revenue, not real payments.</p>';
+}
+async function deployModel(id){
+  const model=state.models.find(m=>m.id===Number(id));if(!model)return;
+  const name=prompt("Name this deployment:",model.name+" API");if(!name)return;
+  await api("/deployments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model_id:model.id,name})});
+  toast("Model deployed successfully.");await refresh();setPage("deployments");
+}
+
 function openModal(html) { $("#modal").innerHTML=html; $("#modal-backdrop").hidden=false; }
 function closeModal() { $("#modal-backdrop").hidden=true; }
 async function uploadModal() {
@@ -107,9 +146,13 @@ document.addEventListener("click",async event=>{
   const page=event.target.closest("[data-page]");if(page){setPage(page.dataset.page);return;}
   const action=event.target.closest("[data-action]")?.dataset.action;
   if(action==="upload"){uploadModal();return;}if(action==="new-model"){newModelModal();return;}
+  if(action==="acquire-customers"){try{const r=await api("/customers/acquire",{method:"POST"});toast(r.acquired?`Acquired ${r.acquired} new customer leads.`:"No new prospects available.");await refresh();setPage("customers");}catch(e){toast(e.message);}return;}
+  if(action==="simulate-usage"){try{const r=await api("/business/simulate",{method:"POST"});toast(`Served ${r.requests} requests · ${money(r.revenue)} revenue`);await refresh();setPage(state.page);}catch(e){toast(e.message);}return;}
   if(event.target.closest("[data-close]")){closeModal();return;}
   const preview=event.target.closest("[data-preview]");if(preview){previewDataset(preview.dataset.preview).catch(e=>toast(e.message));return;}
   const detail=event.target.closest("[data-model-detail]");if(detail){modelDetail(detail.dataset.modelDetail);return;}
+  const deploy=event.target.closest("[data-deploy]");if(deploy){deployModel(deploy.dataset.deploy).catch(e=>toast(e.message));return;}
+  const toggle=event.target.closest("[data-toggle-deployment]");if(toggle){try{await api(`/deployments/${toggle.dataset.toggleDeployment}/pause`,{method:"POST"});await refresh();setPage("deployments");}catch(e){toast(e.message);}return;}
 });
 document.addEventListener("submit",async event=>{
   if(event.target.id==="upload-form"){
