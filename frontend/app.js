@@ -1,7 +1,8 @@
 const $ = (selector) => document.querySelector(selector);
+const API_BASE = "https://foundry-api.onrender.com";
 const state = { page: "overview", datasets: [], models: [], runs: [], company: null };
 const api = async (path, options = {}) => {
-  const response = await fetch("/api" + path, options);
+  const response = await fetch(API_BASE + "/api" + path, options);
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.detail || "Something went wrong.");
   return body;
@@ -61,7 +62,7 @@ function renderDatasets() {
 function renderModels() {
   $("#page-content").innerHTML=heading("Model registry","Your trained models and their measured performance.",'<button class="button primary" data-action="new-model">＋ Train a model</button>')+`
   <article class="page-card"><div class="panel-heading"><div><h3>Registered models</h3><p>Models are saved with their fitted preprocessing pipeline.</p></div><span class="muted">${state.models.length} models</span></div>
-  ${state.models.length?'<div class="table-wrap"><table><thead><tr><th>MODEL</th><th>ALGORITHM</th><th>DATASET</th><th>ACCURACY</th><th>CREATED</th><th></th></tr></thead><tbody>'+state.models.map(m=>`<tr><td><b>${escapeHtml(m.name)}</b></td><td>${escapeHtml(m.model_type.replaceAll("_"," "))}</td><td>#${m.dataset_id}</td><td><b>${(m.metrics.accuracy*100).toFixed(1)}%</b></td><td class="muted">${fmtDate(m.created_at)}</td><td><button class="text-button" data-model-detail="${m.id}">Details</button> <a class="text-button" href="/api/models/${m.id}/download">Export</a></td></tr>`).join("")+'</tbody></table></div>':'<div class="empty-block">Your model registry is empty. Train your first model to see it here.</div>'}</article>`;
+  ${state.models.length?'<div class="table-wrap"><table><thead><tr><th>MODEL</th><th>ALGORITHM</th><th>DATASET</th><th>ACCURACY</th><th>CREATED</th><th></th></tr></thead><tbody>'+state.models.map(m=>`<tr><td><b>${escapeHtml(m.name)}</b></td><td>${escapeHtml(m.model_type.replaceAll("_"," "))}</td><td>#${m.dataset_id}</td><td><b>${(m.metrics.accuracy*100).toFixed(1)}%</b></td><td class="muted">${fmtDate(m.created_at)}</td><td><button class="text-button" data-model-detail="${m.id}">Details</button> <a class="text-button" href="${API_BASE}/api/models/${m.id}/download">Export</a></td></tr>`).join("")+'</tbody></table></div>':'<div class="empty-block">Your model registry is empty. Train your first model to see it here.</div>'}</article>`;
 }
 function renderTraining() {
   $("#page-content").innerHTML=heading("Training runs","Follow experiments from queue to evaluation.")+`
@@ -100,7 +101,7 @@ function modelDetail(id) {
   openModal(`<h2>${escapeHtml(m.name)}</h2><p>${escapeHtml(m.model_type.replaceAll("_"," "))} · Dataset #${m.dataset_id} · Target: ${escapeHtml(m.target_column)}</p>
   <div class="metric-grid"><div class="metric"><span>Accuracy</span><b>${(metrics.accuracy*100).toFixed(1)}%</b></div><div class="metric"><span>Precision</span><b>${(metrics.precision_weighted*100).toFixed(1)}%</b></div><div class="metric"><span>Recall</span><b>${(metrics.recall_weighted*100).toFixed(1)}%</b></div><div class="metric"><span>F1 score</span><b>${(metrics.f1_weighted*100).toFixed(1)}%</b></div></div>
   <p>Trained on ${metrics.train_rows} rows and evaluated on ${metrics.test_rows} held-out rows across ${metrics.feature_count} features and ${metrics.class_count} classes.</p>
-  <div class="modal-actions"><a class="button primary" href="/api/models/${m.id}/download">Download model artifact</a><button class="button secondary" data-close>Close</button></div>`);
+  <div class="modal-actions"><a class="button primary" href="${API_BASE}/api/models/${m.id}/download">Download model artifact</a><button class="button secondary" data-close>Close</button></div>`);
 }
 document.addEventListener("click",async event=>{
   const page=event.target.closest("[data-page]");if(page){setPage(page.dataset.page);return;}
