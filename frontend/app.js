@@ -19,6 +19,9 @@ async function refresh() {
   $("#dataset-count").textContent=datasets.length;
   $("#model-count").textContent=models.length;
   if(state.page==="overview") renderOverview();
+  if(state.page==="training") renderTraining();
+  if(state.page==="models") renderModels();
+  if(state.page==="datasets") renderDatasets();
 }
 function setPage(page) {
   state.page=page;
